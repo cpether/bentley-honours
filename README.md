@@ -77,4 +77,4 @@ commits any changed HTML and publishes the images to GitHub Pages.
   skipping any page that no longer has a table (for example, one that now shows an image).
 - The Records tabs keep Play-Cricket's exact layout: change any text freely, but keep the merged
   cells as they are. The run stops and names the cells if the merges no longer match. Rows
-  below the template, such as the notes under the 2nd to 4th XI tables, stay off the images.
+  below the template, such as the detailed notes under the T20 table, stay off the images.
