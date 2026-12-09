@@ -1,0 +1,87 @@
+name: Publish honours tables
+
+on:
+  workflow_dispatch:   # the "Run workflow" button: always publishes
+  schedule:
+    - cron: "0 6 * * *"   # every day at 06:00 UTC: publishes only if the sheet changed
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.changes.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Arial
+        continue-on-error: true   # if it fails, Chrome uses Liberation Sans, which has the same letter widths
+        run: |
+          echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | sudo debconf-set-selections
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ttf-mscorefonts-installer
+          sudo fc-cache -f
+
+      - name: Check the font
+        run: |
+          font=$(fc-match Arial)
+          echo "Arial resolves to: $font"
+          case "$font" in
+            Arial*) ;;
+            *) echo "::warning::Arial is not installed; images use $font instead" ;;
+          esac
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Build HTML and images
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: uv run build.py --strict
+
+      - name: Commit changed HTML
+        id: changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add html
+          if git diff --cached --quiet; then
+            echo "The sheet has not changed."
+            changed=false
+          else
+            git commit -q -m "Update honours tables from the sheet"
+            changed=true
+          fi
+          # GitHub turns off the daily check in a public repo after 60 days with no commits.
+          last=$(git log -1 --format=%ct)
+          if [ "$changed" = false ] && [ $(( $(date +%s) - last )) -gt $(( 50 * 86400 )) ]; then
+            git commit -q --allow-empty -m "Keep the daily check switched on"
+          fi
+          git push -q
+          if [ "$changed" = true ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.changes.outputs.publish == 'true'
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
