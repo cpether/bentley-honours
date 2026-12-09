@@ -38,6 +38,8 @@ jobs:
           esac
 
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
 
       - name: Build HTML and images
         env:
