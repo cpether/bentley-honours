@@ -15,7 +15,7 @@ What it does:
    bentley.play-cricket.com: heading rows are kept as they are, and the light and dark
    data rows are cloned with the text swapped for the sheet's.
 3. Writes html/<tab name>.html, for pasting into the Play-Cricket editor's Source view.
-4. Renders each table with headless Google Chrome to site/<image name>.png at double
+4. Renders each table with headless Google Chrome to site/<image name>.png at triple
    resolution, and copies the trophy photos in trophies/ to site/trophies/. The workflow
    publishes site/ to GitHub Pages.
 
@@ -37,6 +37,9 @@ TEMPLATE_DIR, HTML_DIR, SITE_DIR = ROOT / "templates", ROOT / "html", ROOT / "si
 TROPHY_DIR = ROOT / "trophies"
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 USER_AGENT = "Mozilla/5.0 (Macintosh) Safari/605.1.15"
+# Images are rendered at this many pixels per screen pixel. Sites shrink them to fit their
+# page width, and more pixels keep the shrunk text sharp.
+SCALE = 3
 
 # How a table is laid out: data starts at the first year row, after one heading row, or
 # (records) a fixed layout where each cell matches the same cell in the sheet.
@@ -339,7 +342,7 @@ def render_png(table_html, rows, out_path, work_dir):
     sandbox = ["--no-sandbox"] if sys.platform.startswith("linux") else []
     result = subprocess.run(
         [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", *sandbox,
-         f"--user-data-dir={work_dir / 'chrome'}", "--force-device-scale-factor=2",
+         f"--user-data-dir={work_dir / 'chrome'}", f"--force-device-scale-factor={SCALE}",
          f"--window-size=1600,{height}", f"--screenshot={shot}", page.as_uri()],
         capture_output=True, text=True)
     if not shot.exists():
