@@ -1,7 +1,7 @@
 # Pitchero page code
 
-Paste each block into the Pitchero page named above it, replacing everything there.
-The table image comes from the sheet; the trophy photos are in `trophies/`.
+Paste each block into the Pitchero honours page named above it, replacing everything there.
+The table images come from the sheet; the trophy photos are in `trophies/`.
 
 ## Trophy Winners - 1st Team
 
@@ -85,4 +85,32 @@ The table image comes from the sheet; the trophy photos are in `trophies/`.
 [/table]
 
 [img]https://cpether.github.io/bentley-honours/colt-awards.png[/img]
+```
+
+## Club Records
+
+```
+This page contains the club playing records for each adult side, please scroll down to move through the teams.
+
+[img]https://cpether.github.io/bentley-honours/1st-xi-records.png[/img]
+[line]
+[img]https://cpether.github.io/bentley-honours/2nd-xi-records.png[/img]
+[line]
+[img]https://cpether.github.io/bentley-honours/3rd-xi-records.png[/img]
+[line]
+[img]https://cpether.github.io/bentley-honours/4th-xi-records.png[/img]
+```
+
+## Hundred Club
+
+```
+[centre][size=large]MATCH HUNDREDS - Since 1995[/size][/centre]
+[centre][img]https://cpether.github.io/bentley-honours/hundred-club.png[/img][/centre]
+```
+
+## Five Wicket Hauls
+
+```
+[centre][size=large]FIVE WICKET HAULS - Since 1995[/size][/centre]
+[centre][img]https://cpether.github.io/bentley-honours/five-wicket-hauls.png[/img][/centre]
 ```

@@ -19,12 +19,13 @@ What it does:
    resolution, and copies the trophy photos in trophies/ to site/trophies/. The workflow
    publishes site/ to GitHub Pages.
 
-Covers the 11 year-based tables plus Hundred Club and Five Wicket Hauls, not the Records tabs.
+Covers the 11 year-based tables, Hundred Club, Five Wicket Hauls and the four Records tabs.
 """
 import argparse, datetime, html, io, os, pathlib, re, shutil, subprocess, sys, tempfile
 import urllib.error, urllib.request
 
 import openpyxl
+from openpyxl.utils import get_column_letter
 from PIL import Image, ImageChops
 
 SHEET_XLSX = os.environ.get("SHEET_XLSX_URL", (
@@ -37,8 +38,10 @@ TROPHY_DIR = ROOT / "trophies"
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 USER_AGENT = "Mozilla/5.0 (Macintosh) Safari/605.1.15"
 
-YEARS, ONE_HEADING_ROW = True, False
-# Tab name: (Play-Cricket doc id, data starts at the first year row?, image name).
+# How a table is laid out: data starts at the first year row, after one heading row, or
+# (records) a fixed layout where each cell matches the same cell in the sheet.
+YEARS, ONE_HEADING_ROW, RECORDS = "years", "one heading row", "records"
+# Tab name: (Play-Cricket doc id, layout, image name).
 # Image names are part of the published URLs, so never rename one.
 TABS = {
     "Club Officials": (52819, YEARS, "club-officials"),
@@ -54,9 +57,15 @@ TABS = {
     "Colt Awards": (53394, YEARS, "colt-awards"),
     "Hundred Club": (52821, ONE_HEADING_ROW, "hundred-club"),
     "Five Wicket Hauls": (52822, ONE_HEADING_ROW, "five-wicket-hauls"),
+    "1st XI Records": (53396, RECORDS, "1st-xi-records"),
+    "2nd XI Records": (53397, RECORDS, "2nd-xi-records"),
+    "3rd XI Records": (53398, RECORDS, "3rd-xi-records"),
+    "4th XI Records": (53399, RECORDS, "4th-xi-records"),
 }
 
 TD = re.compile(r"(<td\b[^>]*>)(.*?)(</td>)", re.S)
+SUPERSCRIPTS = "ˢᵗʳᵈⁿʰᵉᵒ"
+TO_PLAIN = str.maketrans(SUPERSCRIPTS, "strdnheo")
 TR = re.compile(r"<tr\b.*?</tr>", re.S)
 
 def fail(msg):
@@ -183,7 +192,105 @@ def read_back(table_html, skip_rows, ncols):
         grid.append(row)
     return grid
 
-def build(tab, doc_id, by_year, ws):
+def spans_of(open_td):
+    rs = int((re.search(r'rowspan="(\d+)"', open_td) or [0, 1])[1])
+    cs = int((re.search(r'colspan="(\d+)"', open_td) or [0, 1])[1])
+    return rs, cs
+
+def plain(text):
+    """Text for comparing: superscript letters as normal letters, spaces collapsed."""
+    return " ".join(text.translate(TO_PLAIN).split())
+
+def as_html(text):
+    """Escape text, turning runs of superscript letters (as in 1ˢᵗ) into <sup>."""
+    parts = re.split(f"([{SUPERSCRIPTS}]+)", text)
+    return "".join(f"<sup>{p.translate(TO_PLAIN)}</sup>" if i % 2 else html.escape(p, quote=False)
+                   for i, p in enumerate(parts)) or "&nbsp;"
+
+def with_html(inner, value, where):
+    """Replace all of a cell's text with value, keeping the elements wrapped around the text."""
+    runs = [m for m in re.finditer(r">([^<>]*)<", inner)
+            if m.group(1).strip() and m.group(1).strip() != "&nbsp;"]
+    if not runs:
+        runs = list(re.finditer(r">([^<>]*)<", inner))[-1:]
+    if not runs:
+        return value
+    start, end = runs[0].start(1), runs[-1].end(1)
+    stack, closed_early = [], 0
+    for m in re.finditer(r"<(/?)(\w+)[^>]*>", inner[start:end]):
+        if not m.group(1):
+            stack.append(m.group(2))
+        elif stack:
+            stack.pop()
+        else:
+            closed_early += 1
+    for _ in range(len(stack)):  # also take the closing tags of elements opened in the text
+        m = re.match(r"\s*</\w+>", inner[end:])
+        if not m:
+            fail(f"{where}: cannot work out the cell's markup")
+        end += m.end()
+    for _ in range(closed_early):  # and the opening tags of elements closed in the text
+        m = re.search(r"<\w+[^>]*>\s*$", inner[:start])
+        if not m:
+            fail(f"{where}: cannot work out the cell's markup")
+        start = m.start()
+    return inner[:start] + value + inner[end:]
+
+def build_records(tab, doc_id, ws):
+    """Fill a fixed-layout table cell by cell: cells whose text is unchanged stay exactly as on
+    Play-Cricket, changed cells keep their styling with the new text. The merged cells in the
+    sheet must match the template's, because the template sets the layout."""
+    open_tag, rows = load_template(doc_id)
+    grid = [[as_text(v, "") for v in r] for r in ws.iter_rows(values_only=True)]
+    cell = lambda r, c: grid[r][c] if r < len(grid) and c < len(grid[r]) else ""
+    taken, anchors, tpl_spans, ncols = set(), set(), {}, 0
+    lines = [open_tag, "\t<tbody>"]
+    for r, tr in enumerate(rows):
+        c, cells = 0, []
+        for o, inner, close in TD.findall(tr):
+            while (r, c) in taken:
+                c += 1
+            anchors.add((r, c))
+            rs, cs = spans_of(o)
+            if (rs, cs) != (1, 1):
+                tpl_spans[(r, c)] = (rs, cs)
+            taken |= {(r + dr, c + dc) for dr in range(rs) for dc in range(cs)}
+            if plain(cell(r, c)) != plain(text_of(inner)):
+                inner = with_html(inner, as_html(cell(r, c)), f"{tab} row {r + 1}")
+            cells.append(o + inner + close)
+            c += cs
+        ncols = max(ncols, c)
+        lines.append("\t\t<tr>\n" + "\n".join("\t\t\t" + x for x in cells) + "\n\t\t</tr>")
+    lines += ["\t</tbody>", "</table>"]
+    out = "\n".join(lines) + "\n"
+
+    sheet_spans = {(m.min_row - 1, m.min_col - 1): (m.max_row - m.min_row + 1, m.max_col - m.min_col + 1)
+                   for m in ws.merged_cells.ranges}
+    if sheet_spans != tpl_spans:
+        def merge(spans, rc):
+            rs, cs = spans.get(rc, (1, 1))
+            first = f"{get_column_letter(rc[1] + 1)}{rc[0] + 1}"
+            return first if (rs, cs) == (1, 1) else f"{first}:{get_column_letter(rc[1] + cs)}{rc[0] + rs}"
+        diff = [f"sheet {merge(sheet_spans, rc)}, Play-Cricket {merge(tpl_spans, rc)}"
+                for rc in sorted(set(sheet_spans) | set(tpl_spans)) if sheet_spans.get(rc) != tpl_spans.get(rc)]
+        fail(f"{tab}: the merged cells differ from the Play-Cricket layout: {'; '.join(diff[:5])}. "
+             f"Merge them as before, or change the template in templates/{doc_id}.html to match.")
+    extra = [(r + 1, c + 1) for r, row in enumerate(grid) for c, v in enumerate(row)
+             if v and (r >= len(rows) or c >= ncols)]
+    if extra:
+        fail(f"{tab}: text outside the Play-Cricket layout at (row, column) {extra[:5]}. "
+             f"Change the template in templates/{doc_id}.html to make room.")
+    expected = [[plain(cell(r, c)) if (r, c) in anchors else "" for c in range(ncols)]
+                for r in range(len(rows))]
+    got = [[plain(v) for v in row] for row in read_back(out, 0, ncols)]
+    if got != expected:
+        fail(f"{tab}: generated table does not match the sheet")
+    return out, len(rows), len(rows), []
+
+def build(tab, doc_id, layout, ws):
+    if layout == RECORDS:
+        return build_records(tab, doc_id, ws)
+    by_year = layout == YEARS
     open_tag, rows = load_template(doc_id)
     pc_cells = [[text_of(td[1]) for td in TD.findall(r)] for r in rows]
     pc_heading_rows = heading_row_count([c[0] if c else "" for c in pc_cells], by_year,
@@ -280,8 +387,8 @@ def main():
     SITE_DIR.mkdir(exist_ok=True)
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
-        for tab, (doc_id, by_year, name) in TABS.items():
-            out, n, total_rows, warnings = build(tab, doc_id, by_year, wb[tab])
+        for tab, (doc_id, layout, name) in TABS.items():
+            out, n, total_rows, warnings = build(tab, doc_id, layout, wb[tab])
             (HTML_DIR / f"{tab}.html").write_text(out, encoding="utf-8")
             if not args.no_images:
                 render_png(out, total_rows, SITE_DIR / f"{name}.png", pathlib.Path(tmp))
