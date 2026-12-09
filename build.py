@@ -237,7 +237,7 @@ def with_html(inner, value, where):
     return inner[:start] + value + inner[end:]
 
 def build_records(tab, doc_id, ws):
-    """Fill a fixed-layout table cell by cell: cells whose text is unchanged stay exactly as on
+    """Fill a fixed-layout table cell by cell: cells whose text is unchanged stay as on
     Play-Cricket, changed cells keep their styling with the new text. The merged cells in the
     sheet must match the template's, because the template sets the layout."""
     open_tag, rows = load_template(doc_id)
@@ -262,7 +262,8 @@ def build_records(tab, doc_id, ws):
         ncols = max(ncols, c)
         lines.append("\t\t<tr>\n" + "\n".join("\t\t\t" + x for x in cells) + "\n\t\t</tr>")
     lines += ["\t</tbody>", "</table>"]
-    out = "\n".join(lines) + "\n"
+    # Play-Cricket lets these cells wrap, which splits entries like "125 n.o." over two lines.
+    out = ("\n".join(lines) + "\n").replace("white-space:normal", "white-space:nowrap")
 
     sheet_spans = {(m.min_row - 1, m.min_col - 1): (m.max_row - m.min_row + 1, m.max_col - m.min_col + 1)
                    for m in ws.merged_cells.ranges}
