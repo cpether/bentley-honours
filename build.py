@@ -16,11 +16,12 @@ What it does:
    data rows are cloned with the text swapped for the sheet's.
 3. Writes html/<tab name>.html, for pasting into the Play-Cricket editor's Source view.
 4. Renders each table with headless Google Chrome to site/<image name>.png at double
-   resolution. The workflow publishes site/ to GitHub Pages.
+   resolution, and copies the trophy photos in trophies/ to site/trophies/. The workflow
+   publishes site/ to GitHub Pages.
 
 Covers the 11 year-based tables plus Hundred Club and Five Wicket Hauls, not the Records tabs.
 """
-import argparse, datetime, html, io, os, pathlib, re, subprocess, sys, tempfile
+import argparse, datetime, html, io, os, pathlib, re, shutil, subprocess, sys, tempfile
 import urllib.error, urllib.request
 
 import openpyxl
@@ -32,6 +33,7 @@ SHEET_XLSX = os.environ.get("SHEET_XLSX_URL", (
 PLAY_CRICKET = "https://bentley.play-cricket.com"
 ROOT = pathlib.Path(__file__).resolve().parent
 TEMPLATE_DIR, HTML_DIR, SITE_DIR = ROOT / "templates", ROOT / "html", ROOT / "site"
+TROPHY_DIR = ROOT / "trophies"
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 USER_AGENT = "Mozilla/5.0 (Macintosh) Safari/605.1.15"
 
@@ -244,7 +246,8 @@ def render_png(table_html, rows, out_path, work_dir):
 
 def index_page():
     items = "\n".join(
-        f'<li><a href="{name}.png">{html.escape(tab)}</a></li>' for tab, (_, _, name) in TABS.items())
+        [f'<li><a href="{name}.png">{html.escape(tab)}</a></li>' for tab, (_, _, name) in TABS.items()]
+        + [f'<li><a href="trophies/{p.name}">Trophy: {p.stem}</a></li>' for p in sorted(TROPHY_DIR.glob("*.jpg"))])
     return ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
             "<title>Bentley CC honours images</title>"
             "<style>body{font:16px Arial,sans-serif;margin:16px}</style>"
@@ -286,6 +289,7 @@ def main():
             for w in warnings:
                 print(f"  WARNING: {tab}: {w}")
                 problems.append(f"{tab}: {w}")
+    shutil.copytree(TROPHY_DIR, SITE_DIR / "trophies", dirs_exist_ok=True)
     (SITE_DIR / "index.html").write_text(index_page(), encoding="utf-8")
 
     if problems and args.strict:

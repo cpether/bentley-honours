@@ -26,6 +26,11 @@ changes, both sites show the new version without anyone editing them.
 
 Swap in the image name from the table below.
 
+The full code for each Pitchero trophy page, with its trophy photos and table, is in
+[pitchero.md](pitchero.md). The trophy photos are in `trophies/` and are published at
+`https://cpether.github.io/bentley-honours/trophies/<name>.jpg`. To change one, replace the
+file in `trophies/` with the same name and run the workflow.
+
 ## Tables
 
 | Table | Image | HTML |
