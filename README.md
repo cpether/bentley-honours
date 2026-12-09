@@ -54,6 +54,7 @@ file in `trophies/` with the same name and run the workflow.
 | 2nd XI Records | https://cpether.github.io/bentley-honours/2nd-xi-records.png | [html/2nd XI Records.html](html/2nd%20XI%20Records.html) |
 | 3rd XI Records | https://cpether.github.io/bentley-honours/3rd-xi-records.png | [html/3rd XI Records.html](html/3rd%20XI%20Records.html) |
 | 4th XI Records | https://cpether.github.io/bentley-honours/4th-xi-records.png | [html/4th XI Records.html](html/4th%20XI%20Records.html) |
+| T20 Records | https://cpether.github.io/bentley-honours/t20-records.png | [html/T20 Records.html](html/T20%20Records.html) |
 
 The HTML files are the same tables as HTML, styled like the Play-Cricket originals. To use
 one instead of an image, open it, click "Copy raw file", and paste it into the Play-Cricket
@@ -70,8 +71,10 @@ commits any changed HTML and publishes the images to GitHub Pages.
   Output goes to `html/` and `site/`.
 - The run stops with an error if a sheet tab's headings no longer match its template, or a
   row has text in an extra column, because the template sets the columns. To change a table's
-  columns or headings, change the template in `templates/<Play-Cricket doc id>.html`.
+  columns or headings, change the template in `templates/<Play-Cricket doc id>.html`. T20 Records
+  has no Play-Cricket page, so its template is `templates/t20-records.html`.
 - `uv run build.py --refresh-templates` re-copies the tables from bentley.play-cricket.com,
   skipping any page that no longer has a table (for example, one that now shows an image).
 - The Records tabs keep Play-Cricket's exact layout: change any text freely, but keep the merged
-  cells as they are. The run stops and names the cells if the merges no longer match.
+  cells as they are. The run stops and names the cells if the merges no longer match. Rows
+  below the template, such as the notes under the 2nd to 4th XI tables, stay off the images.

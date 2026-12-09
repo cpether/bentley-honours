@@ -19,7 +19,8 @@ What it does:
    resolution, and copies the trophy photos in trophies/ to site/trophies/. The workflow
    publishes site/ to GitHub Pages.
 
-Covers the 11 year-based tables, Hundred Club, Five Wicket Hauls and the four Records tabs.
+Covers the 11 year-based tables, Hundred Club, Five Wicket Hauls and the five Records tabs
+(1st to 4th XI and T20).
 """
 import argparse, datetime, html, io, os, pathlib, re, shutil, subprocess, sys, tempfile
 import urllib.error, urllib.request
@@ -46,6 +47,7 @@ SCALE = 3
 YEARS, ONE_HEADING_ROW, RECORDS = "years", "one heading row", "records"
 # Tab name: (Play-Cricket doc id, layout, image name).
 # Image names are part of the published URLs, so never rename one.
+# A tab with no Play-Cricket page has doc id None; its template is templates/<image name>.html.
 TABS = {
     "Club Officials": (52819, YEARS, "club-officials"),
     "Captains": (52820, YEARS, "captains"),
@@ -64,6 +66,7 @@ TABS = {
     "2nd XI Records": (53397, RECORDS, "2nd-xi-records"),
     "3rd XI Records": (53398, RECORDS, "3rd-xi-records"),
     "4th XI Records": (53399, RECORDS, "4th-xi-records"),
+    "T20 Records": (None, RECORDS, "t20-records"),
 }
 
 TD = re.compile(r"(<td\b[^>]*>)(.*?)(</td>)", re.S)
@@ -242,7 +245,8 @@ def with_html(inner, value, where):
 def build_records(tab, doc_id, ws):
     """Fill a fixed-layout table cell by cell: cells whose text is unchanged stay as on
     Play-Cricket, changed cells keep their styling with the new text. The merged cells in the
-    sheet must match the template's, because the template sets the layout."""
+    sheet must match the template's, because the template sets the layout. Anything in the
+    sheet below the template's last row, such as notes, is left out."""
     open_tag, rows = load_template(doc_id)
     grid = [[as_text(v, "") for v in r] for r in ws.iter_rows(values_only=True)]
     cell = lambda r, c: grid[r][c] if r < len(grid) and c < len(grid[r]) else ""
@@ -269,7 +273,7 @@ def build_records(tab, doc_id, ws):
     out = ("\n".join(lines) + "\n").replace("white-space:normal", "white-space:nowrap")
 
     sheet_spans = {(m.min_row - 1, m.min_col - 1): (m.max_row - m.min_row + 1, m.max_col - m.min_col + 1)
-                   for m in ws.merged_cells.ranges}
+                   for m in ws.merged_cells.ranges if m.min_row <= len(rows)}
     if sheet_spans != tpl_spans:
         def merge(spans, rc):
             rs, cs = spans.get(rc, (1, 1))
@@ -279,8 +283,8 @@ def build_records(tab, doc_id, ws):
                 for rc in sorted(set(sheet_spans) | set(tpl_spans)) if sheet_spans.get(rc) != tpl_spans.get(rc)]
         fail(f"{tab}: the merged cells differ from the Play-Cricket layout: {'; '.join(diff[:5])}. "
              f"Merge them as before, or change the template in templates/{doc_id}.html to match.")
-    extra = [(r + 1, c + 1) for r, row in enumerate(grid) for c, v in enumerate(row)
-             if v and (r >= len(rows) or c >= ncols)]
+    extra = [(r + 1, c + 1) for r, row in enumerate(grid[:len(rows)]) for c, v in enumerate(row)
+             if v and c >= ncols]
     if extra:
         fail(f"{tab}: text outside the Play-Cricket layout at (row, column) {extra[:5]}. "
              f"Change the template in templates/{doc_id}.html to make room.")
@@ -377,7 +381,8 @@ def main():
         print("Refreshing templates from Play-Cricket...")
         TEMPLATE_DIR.mkdir(exist_ok=True)
         for doc_id, _, _ in TABS.values():
-            refresh_template(doc_id)
+            if doc_id is not None:
+                refresh_template(doc_id)
 
     print("Reading the sheet...")
     wb = (openpyxl.load_workbook(args.xlsx, data_only=True) if args.xlsx else download_sheet())
@@ -392,7 +397,7 @@ def main():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
         for tab, (doc_id, layout, name) in TABS.items():
-            out, n, total_rows, warnings = build(tab, doc_id, layout, wb[tab])
+            out, n, total_rows, warnings = build(tab, doc_id or name, layout, wb[tab])
             (HTML_DIR / f"{tab}.html").write_text(out, encoding="utf-8")
             if not args.no_images:
                 render_png(out, total_rows, SITE_DIR / f"{name}.png", pathlib.Path(tmp))

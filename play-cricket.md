@@ -138,3 +138,11 @@ Document: https://bentley.play-cricket.com/doc_details?doc_id=53399&doc_type=doc
 ```
 <img src="https://cpether.github.io/bentley-honours/4th-xi-records.png" alt="Bentley CC 4th XI Records" style="max-width:100%">
 ```
+
+## T20 Records
+
+No Play-Cricket document yet. Create one and paste:
+
+```
+<img src="https://cpether.github.io/bentley-honours/t20-records.png" alt="Bentley CC T20 Records" style="max-width:100%">
+```

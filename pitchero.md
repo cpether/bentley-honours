@@ -99,6 +99,8 @@ This page contains the club playing records for each adult side, please scroll d
 [img]https://cpether.github.io/bentley-honours/3rd-xi-records.png[/img]
 [line]
 [img]https://cpether.github.io/bentley-honours/4th-xi-records.png[/img]
+[line]
+[img]https://cpether.github.io/bentley-honours/t20-records.png[/img]
 ```
 
 ## Hundred Club
