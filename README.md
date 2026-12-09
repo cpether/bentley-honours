@@ -24,7 +24,8 @@ changes, both sites show the new version without anyone editing them.
 - **Play-Cricket** (editor's Source view):
   `<img src="https://cpether.github.io/bentley-honours/club-officials.png" alt="Bentley CC Club Officials" style="max-width:100%">`
 
-Swap in the image name from the table below.
+Swap in the image name from the table below. The code for every Play-Cricket document is in
+[play-cricket.md](play-cricket.md).
 
 The full code for each Pitchero honours page (trophy pages, Club Records, Hundred Club,
 Five Wicket Hauls) is in
